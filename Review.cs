@@ -221,7 +221,7 @@ partial class Timeline {
   int w=right-pad;
   Button("‹",pad,86,32,delegate{reportEnd=reportEnd.AddDays(-days);reportData=null;RefreshView();});
   T(days==1?reportEnd.ToString("yyyy.MM.dd"):reportEnd.AddDays(1-days).ToString("MM.dd")+" – "+reportEnd.ToString("MM.dd"),pad+39,102,148,16,ink,true);
-  if(reportEnd<DateTime.Today)Button("›",pad+189,86,32,delegate{reportEnd=reportEnd.AddDays(days);if(reportEnd>DateTime.Today)reportEnd=DateTime.Today;reportData=null;RefreshView();});
+  if(reportEnd<Today)Button("›",pad+189,86,32,delegate{reportEnd=reportEnd.AddDays(days);if(reportEnd>Today)reportEnd=Today;reportData=null;RefreshView();});
   Button("刷新",pad+232,86,58,delegate{reportData=null;RefreshView();},false,"快照更新于 "+reportAt.ToString("HH:mm:ss"));
   Button(Scenario+" ▾",right-350,86,95,PickScenario,true,"选择任务场景");
   int step=0;

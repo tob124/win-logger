@@ -75,8 +75,8 @@ static class ProjectionTests {
 
 partial class Timeline {
  bool smart=true;
- static readonly int[] values={15,60,120,240,0};
- static readonly string[] labels={"15 分钟","1 小时","2 小时","4 小时","全天"};
+ static readonly int[] values={Hourly,15,60,120,240,0};
+ static readonly string[] labels={"分时","15 分钟","1 小时","2 小时","4 小时","全天"};
  int segmentWidth,segmentLeft;
  Timer motion=new Timer{Interval=15};
  Stopwatch clock=new Stopwatch();
@@ -92,11 +92,14 @@ partial class Timeline {
   targetIndex=Array.IndexOf(values,next);
   motion.Stop();clock.Restart();
   if(sourceIndex>=0&&targetIndex>=0&&sourceIndex!=targetIndex&&SystemParametersInfo(0x1042,0,out enabled,0)&&enabled!=0)motion.Start();
-  range=next;if(next>0)chosen=DateTime.Today;RefreshView();
+  range=next;filter="";
+  if(next>0){chosen=Today;followToday=true;}
+  if(next==Hourly){followToday=chosen==Today;earlier=false;}
+  RefreshView();
  }
  void PaintRange(bool bind){
   int selected=Array.IndexOf(values,range);
-  Rect(C("e7ebf3"),segmentLeft-3,88,segmentWidth*5+6,40,11);
+  Rect(C("e7ebf3"),segmentLeft-3,88,segmentWidth*values.Length+6,40,11);
   if(selected>=0){
    int pos=segmentLeft+(int)Math.Round(segmentWidth*(motion.Enabled?Pill():selected));
    Rect(C("d8dfea"),pos,93,segmentWidth,34,8);
@@ -105,10 +108,10 @@ partial class Timeline {
   for(int i=0;i<values.Length;i++){
    int v=values[i],x=segmentLeft+i*segmentWidth;
    T(labels[i],x,107,segmentWidth,13,range==v?accent:muted,true,1);
-   if(bind)HitBox(x,91,segmentWidth,34,delegate{ChangeRange(v);},v==0?"所选日期全天":"最近 "+labels[i]);
+   if(bind)HitBox(x,91,segmentWidth,34,delegate{ChangeRange(v);},v==Hourly?"按自然小时查看":v==0?"所选日期全天":"最近 "+labels[i]);
   }
  }
- Rectangle RangeBox(){return Rectangle.Ceiling(new RectangleF((segmentLeft-5)*scale,86*scale,(segmentWidth*5+10)*scale,44*scale));}
+ Rectangle RangeBox(){return Rectangle.Ceiling(new RectangleF((segmentLeft-5)*scale,86*scale,(segmentWidth*values.Length+10)*scale,44*scale));}
  Bitmap frozen;
  void ReleaseChart(){
   if(frozen!=null){frozen.Dispose();frozen=null;}

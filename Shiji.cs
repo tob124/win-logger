@@ -14,7 +14,7 @@ class Span {
  public Span(DateTime x,DateTime y,string n,string domain="",string tab=""){a=x;b=y;id=n;site=domain;page=tab;}
  public double Seconds {get{return (b-a).TotalSeconds;}}
 }
-class Recorder {
+partial class Recorder {
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);
  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Input info);
@@ -63,9 +63,7 @@ class Recorder {
  public void Stop(){current=null;Save();}
  public void Tick(){
   var now=DateTime.Now;
-  if(day!=now.Date){
-   Stop();if(failed)return;pending=0;yesterday=Read(now.Date.AddDays(-1));data=Read(now.Date);day=now.Date;
-  }
+  if(paused)BeginDay(now);
   if(edge!=null)edge.Allow(!paused);
   if(paused)return;
   var input=new Input{size=8};
@@ -75,6 +73,7 @@ class Recorder {
   Sample(now,name,tab==null?"":tab.site,tab==null?"":tab.page);
  }
  public void Sample(DateTime now,string name,string site="",string page=""){
+  Rollover(now);if(day!=now.Date)return;
   if(current!=null){
    if(now<last||(now-last).TotalSeconds>3)Stop();
    else {current.b=now;if(name!=current.id||site!=current.site||page!=current.page)Stop();}
@@ -85,6 +84,12 @@ class Recorder {
  }
 }
 class Surface:Control{
+#if TRIAL
+ public void PressAt(int x,int y){
+  var e=new MouseEventArgs(MouseButtons.Left,1,x,y,0);
+  OnMouseDown(e);OnMouseUp(e);
+ }
+#endif
  public Surface(){DoubleBuffered=true;ResizeRedraw=true;}
 }
 partial class Timeline:Form{
@@ -95,7 +100,7 @@ partial class Timeline:Form{
  ToolTip tip=new ToolTip{ShowAlways=true,AutoPopDelay=12000};
  bool demo;
  DateTime chosen=DateTime.Today,start,end,from,to;
- int range=60;
+ int range=Hourly;
  string filter="";
  List<Span> history;
  Graphics g;
@@ -118,6 +123,7 @@ partial class Timeline:Form{
  string shown="";
  void RefreshView(){scroll.AutoScrollPosition=Point.Empty;canvas.Invalidate();}
  public Timeline(bool preview){
+  if(Trial.Enabled){Trial.Load(rec);chosen=Today;}
   palette=new Swatches(rec.store);
   Text="时迹 · 应用时间线";BackColor=C("f4f6fa");StartPosition=FormStartPosition.CenterScreen;
   using(Graphics gr=CreateGraphics())scale=preview?1:gr.DpiX/96f;
@@ -180,10 +186,10 @@ partial class Timeline:Form{
   return n>=3600?n/3600+" 小时 "+n/60%60+" 分":n/60+" 分 "+n%60+" 秒";
  }
  void DateSelect(DateTime d){
-  chosen=d.Date;motion.Stop();range=0;filter="";history=chosen==DateTime.Today?null:rec.Read(chosen);RefreshView();
+  chosen=d.Date;followToday=chosen==Today;earlier=false;motion.Stop();range=Hourly;filter="";history=chosen==rec.day?null:rec.Read(chosen);RefreshView();
  }
  void Calendar(){
-  var cal=new MonthCalendar{MaxSelectionCount=1,MaxDate=DateTime.Today};cal.SetDate(chosen);
+  var cal=new MonthCalendar{MaxSelectionCount=1,MaxDate=Today};cal.SetDate(chosen);
   var menu=new ToolStripDropDown();menu.Items.Add(new ToolStripControlHost(cal));cal.DateSelected+=delegate{menu.Close();DateSelect(cal.SelectionStart);};
   menu.Show(canvas,new Point((int)(70*scale),(int)(130*scale)));
  }
@@ -212,13 +218,15 @@ partial class Timeline:Form{
   g=gr;g.ScaleTransform(scale,scale);g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
   W=(int)(width/scale);hits.Clear();int pad=W<900?20:40;
   L=pad+(W<900?178:218);R=W-pad-132;
-  var now=demo?DateTime.Today.AddHours(16):DateTime.Now;
-  if(range>0){chosen=now.Date;end=now;start=end.AddMinutes(-range);}
+  var now=demo?Today.AddHours(16):Now;
+  if(range==Hourly&&followToday&&chosen!=now.Date){chosen=now.Date;earlier=false;history=null;filter="";scroll.AutoScrollPosition=Point.Empty;}
+  if(range==Hourly){start=chosen;end=chosen==now.Date?now:chosen.AddDays(1);}
+  else if(range>0){chosen=now.Date;end=now;start=end.AddMinutes(-range);}
   else if(range==0){start=chosen;end=start.AddDays(1);}
   else{start=from;end=to;}
-  IEnumerable<Span> raw=demo?Example(now):chosen==rec.day?rec.data:history??new List<Span>();
-  if(!demo&&start.Date<chosen&&chosen==rec.day)raw=rec.yesterday.Concat(raw);
-  var spans=raw.Where(s=>s.b>start&&s.a<end&&s.b>s.a).Select(s=>new Span(s.a<start?start:s.a,s.b>end?end:s.b,s.id,s.site,s.page)).ToList();
+  IEnumerable<Span> raw=demo?Example(now):chosen==rec.day?rec.data:history??rec.Read(chosen);
+  if(!demo&&start.Date<chosen)raw=(chosen==rec.day?rec.yesterday:rec.Read(start.Date)).Concat(raw);
+  var spans=HourSlice.Clip(raw,start,end);
   if(demo)DemoSites(spans);
   foreach(var s in spans)Tint(s.id);
   var rows=spans.GroupBy(s=>s.id).OrderByDescending(row=>row.Sum(s=>s.Seconds)).ToList();
@@ -231,7 +239,8 @@ partial class Timeline:Form{
   T("时迹",pad+44,32,64,21,ink,true);
   Rect(line,pad+106,23,1,20);T(review?"使用复盘":"应用时间线",pad+124,32,110,15,muted);
   int right=W-pad;
-  Button(demo?"返回记录":"查看示例",right-90,16,90,delegate{motion.Stop();demo=!demo;reportData=null;reportEnd=DateTime.Today;siteChoice="";range=60;filter="";RefreshView();},demo);
+  if(Trial.Enabled)TrialControls(right);else{
+  Button(demo?"返回记录":"查看示例",right-90,16,90,delegate{motion.Stop();demo=!demo;reportData=null;reportEnd=DateTime.Today;siteChoice="";range=Hourly;followToday=true;earlier=false;chosen=Today;filter="";RefreshView();},demo);
   if(!demo){
    Button(rec.paused?"继续记录":"暂停记录",right-194,16,92,delegate{Pause();},rec.paused);
    Rect(line,right-98,24,1,18);
@@ -240,15 +249,17 @@ partial class Timeline:Form{
   int sx=right-(demo?187:292);
   Rect(rec.failed?Color.Red:demo||rec.paused||rec.idle?C("e4a231"):C("12aa79"),sx,29,8,8,4);T(state,sx+15,32,80,13,muted);
   HitBox(sx,15,95,34,null,demo?"示例仅用于预览，真实记录状态不变":"前台活动仅保存在本机，连续 5 分钟无操作后暂停计时");
+  }
   Button(review?"返回时间线":"使用复盘",pad+232,16,92,delegate{review=!review;reportEnd=chosen;motion.Stop();reportData=null;RefreshView();},review);
   if(review){DrawReport(pad,right);return;}
-  if(W>=850)Button(new[]{"应用配色","分类配色","任务配色"}[colorMode]+" ▾",pad+332,16,92,PickColorMode);
-  if(!demo)Button("‹",pad,91,34,delegate{DateSelect(chosen.AddDays(-1));});
+  if(W>=(Trial.Enabled?900:850))Button(new[]{"应用配色","分类配色","任务配色"}[colorMode]+" ▾",pad+332,16,92,PickColorMode);
+  if(!demo)Button("‹",pad,91,34,delegate{DateSelect(chosen.AddDays(-1));},false,"上一天");
   int dx=pad+(demo?0:43);
-  T((chosen==DateTime.Today?"今天  ":"")+chosen.ToString("M月d日 ddd",new System.Globalization.CultureInfo("zh-CN")),dx,106,181,18,ink,true);
-  if(!demo){HitBox(dx,88,173,40,Calendar,"选择日期");if(chosen<DateTime.Today)Button("›",dx+178,91,34,delegate{DateSelect(chosen.AddDays(1));});}
-  segmentWidth=W<900?64:75;segmentLeft=right-segmentWidth*5-3;
+  T((chosen==Today?"今天  ":"")+chosen.ToString("M月d日 ddd",new System.Globalization.CultureInfo("zh-CN")),dx,106,181,18,ink,true);
+  if(!demo){HitBox(dx,88,173,40,Calendar,"选择日期");if(chosen<Today)Button("›",dx+178,91,34,delegate{DateSelect(chosen.AddDays(1));});}
+  segmentWidth=W<900?61:75;segmentLeft=right-segmentWidth*values.Length-3;
   PaintRange(true);
+  if(range==Hourly){DrawHours(now,spans,pad,right);return;}
   var blocks=ActivityBlock.Project(spans,(end-start).TotalSeconds/(R-L),smart,Band);
   var lanes=new Dictionary<string,int>();
   var visibleIds=new HashSet<string>();
@@ -296,7 +307,7 @@ partial class Timeline:Form{
   DrawBlocks(blocks,lanes,spans);
   if(count==0){
    T("这个时段还没有记录",pad,348,right-pad,18,ink,true,1);
-   T(chosen==DateTime.Today?"打开其他应用片刻，再回来查看。时迹从启动时开始记录。":"可点击日期选择其他天。",pad,386,right-pad,14,muted,false,1);
+   T(Trial.Enabled?"试用版只显示模拟数据。点「分时」回到小时列表。":chosen==Today?"打开其他应用片刻，再回来查看。时迹从启动时开始记录。":"可点击日期选择其他天。",pad,386,right-pad,14,muted,false,1);
   }
   if(colorMode!=0)DrawLegend(left,L,R);
   if(drag>=0)Rect(Color.FromArgb(46,accent),Math.Min(drag,cur),203,Math.Abs(drag-cur),chartBottom-203);
@@ -329,11 +340,14 @@ partial class Timeline:Form{
    }
    y+=details.Count*46+24;
   }
-  T("仅保存在本机    ·    连续 5 分钟无操作后停止计时    ·    关闭窗口后继续记录，右键托盘图标可退出",pad,y,W-2*pad,12,muted,false,1);
+  T(Trial.Enabled?"仅模拟 · 不采集前台应用 · 关闭主窗口退出试用":"仅保存在本机    ·    连续 5 分钟无操作后停止计时    ·    关闭窗口后继续记录，右键托盘图标可退出",pad,y,W-2*pad,12,muted,false,1);
   int height=(int)((y+34)*scale);if(canvas.Height!=height)canvas.Height=height;
  }
  [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
  [STAThread]static void Main(string[] args){
+#if TRIAL
+  TrialMain(args);return;
+#else
   if(args.Length>0&&args[0].StartsWith("chrome-extension://")){
    try{EdgeLink.Host(args[0]);}catch{}return;
   }
@@ -367,11 +381,11 @@ partial class Timeline:Form{
    for(int i=0;i<11;i++)r.Sample(d.AddSeconds(i),i<5?"a":"b");
    r.Sample(d.AddSeconds(90),"b");r.Stop();
    if(r.Read(d).Sum(s=>s.Seconds)!=10||r.Read(d).Count!=2)throw new Exception("storage");
-   Console.WriteLine("Foreground sampled: "+r.Probe());
+   HourChecks.Run();
    using(var f=new Timeline(true))using(var b=new Bitmap(1100,850))using(var gr=Graphics.FromImage(b)){
     Console.WriteLine("Surface: "+f.canvas.Size);f.rec.data=f.Example(DateTime.Now);
     using(var mini=new Bitmap(416,264))using(var mg=Graphics.FromImage(mini)){f.DrawWidget(mg);mini.Save("widget.png");}
-    f.demo=true;gr.Clear(f.BackColor);f.Draw(gr,b.Width);b.Save("preview.png");using(var section=b.Clone(new Rectangle(36,146,1028,265),b.PixelFormat))section.Save("simple-view.png");gr.ResetTransform();
+    f.demo=true;f.range=60;gr.Clear(f.BackColor);f.Draw(gr,b.Width);b.Save("preview.png");using(var section=b.Clone(new Rectangle(36,146,1028,265),b.PixelFormat))section.Save("simple-view.png");gr.ResetTransform();
     f.smart=false;gr.Clear(f.BackColor);f.Draw(gr,b.Width);b.Save("raw.png");using(var section=b.Clone(new Rectangle(36,146,1028,265),b.PixelFormat))section.Save("raw-view.png");gr.ResetTransform();f.smart=true;
     f.range=120;gr.Clear(f.BackColor);f.Draw(gr,b.Width);b.Save("two-hours.png");gr.ResetTransform();f.range=60;gr.Clear(f.BackColor);f.Draw(gr,734);using(var crop=b.Clone(new Rectangle(0,0,734,420),b.PixelFormat))crop.Save("small.png");
     f.review=true;
@@ -394,5 +408,6 @@ partial class Timeline:Form{
     }
    }
   }
+#endif
  }
 }
