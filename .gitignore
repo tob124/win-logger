@@ -10,3 +10,10 @@ small.png
 .vs/
 bin/
 obj/
+*.sqlite
+*.sqlite-*
+*.zip
+raw.png
+two-hours.png
+simple-view.png
+raw-view.png

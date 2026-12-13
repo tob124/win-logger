@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "时迹 · Edge 活动",
+  "version": "0.2.0",
+  "description": "为本机时迹补充前台网站和标签页时长。默认不记录页面标题。",
+  "permissions": [
+    "tabs",
+    "nativeMessaging",
+    "storage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "incognito": "not_allowed",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAszlBt+iby4nIFqhp5AyqUJfhFfQYLjmz0OO1V9USJ2RETcAHPgtBJLwvfDJVFRAWudSjL4sU2UOKhwDqmAexK35pkATlshuojtnvSfRYva0FxnOvANqIiqCWHgEd6tmYO6aQK/rGgbSMQNikWZNnI6FeCRSmk/1s0UTzbXku4/MevoQubSP13r/YyfxouEThXi9GhfG3OcM3mpDoW/iwXEUztXJB0Fu2YqbkAPCQPh1DNwHRS/REV9JflnV/OPrOWt05K0ACety5fKsTtxsNQhOmMSGY7cfaxD/YnZXevmyk2Bw30iqqmwD0BBa3mNLJfx6x0HWVJUaL9UFk893bXwIDAQAB"
+}

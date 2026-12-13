@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -88,7 +88,18 @@ partial class Timeline {
   menu=new ContextMenuStrip{Font=new Font("Microsoft YaHei UI",10)};
   widget=new Widget(scale){Render=DrawWidget,SavePosition=SaveSettings,Open=OpenTimeline,ContextMenuStrip=menu,Icon=Icon};
   PositionWidget(false);
-  menu.Items.Add("打开时间线",null,delegate{OpenTimeline();});
+  menu.Items.Add("打开时间线",null,delegate{review=false;RefreshView();OpenTimeline();});
+  menu.Items.Add("使用复盘",null,delegate{review=true;reportEnd=DateTime.Today;reportData=null;RefreshView();OpenTimeline();});
+  var edgeItem=(ToolStripMenuItem)menu.Items.Add("启用 Edge 本机连接",null,delegate{
+   try{
+    bool enable=rec.edge==null;
+    EdgeLink.Install(enable);
+    if(enable)rec.edge=new EdgeLink();
+    else{rec.edge.Allow(false);rec.edge.Dispose();rec.edge=null;}
+    MessageBox.Show(enable?"已启用本机连接。请在 edge://extensions 加载随包提供的 Edge 文件夹。":"已断开本机连接。可在 Edge 中移除扩展。","时迹");
+   }catch(Exception ex){MessageBox.Show(ex.Message);}
+  });
+  menu.Opening+=delegate{edgeItem.Checked=rec.edge!=null;};
   var display=menu.Items.Add("显示桌面挂件",null,delegate{DisplayWidget(!showWidget);SaveSettings();}) as ToolStripMenuItem;
   menu.Items.Add("重置挂件位置",null,delegate{PositionWidget(true);DisplayWidget(true);SaveSettings();});
   menu.Items.Add(new ToolStripSeparator());
@@ -113,20 +124,23 @@ partial class Timeline {
    if(!exiting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;DisplayWidget(false);SaveSettings();}
    else rec.Stop();
   };
+  if(!Environment.GetCommandLineArgs().Contains("--smoke")&&EdgeLink.Installed)rec.edge=new EdgeLink();
   rec.Tick();UpdateStatus();DisplayWidget(showWidget);
   int ticks=0;
   timer.Tick+=delegate{
    if(wake!=null&&wake.WaitOne(0))OpenTimeline();
-   rec.Tick();UpdateStatus();
-   if(Visible&&drag<0)canvas.Invalidate();
+   rec.Tick();UpdateStatus();CheckLimits();
+   if(Visible&&drag<0&&(!review||ticks%20==0))canvas.Invalidate();
+   ticks++;
    if(showWidget&&!widget.IsDisposed){
-    if(++ticks%4==0)widget.Attach();
+    if(ticks%4==0)widget.Attach();
     if(ticks%2==0)widget.Invalidate();
    }
   };
   timer.Start();
  }
  void Quit(){
+  if(rec.edge!=null)rec.edge.Allow(false);
   exiting=true;timer.Stop();rec.Stop();widget.Detach();tray.Visible=false;tray.Dispose();
   widget.Dispose();Close();Application.ExitThread();
  }
@@ -149,8 +163,8 @@ partial class Timeline {
   T(rows.Count+" 个应用",267,69,130,13,muted,false,2);
   Rect(C("e6eaf4"),20,93,376,19,4);
   Func<DateTime,int> pixel=t=>(int)Math.Round((t-begin).TotalSeconds/3600*376);
-  foreach(var s in data){
-   int x=Math.Min(375,pixel(s.a));Rect(Tint(s.id),20+x,93,Math.Max(1,pixel(s.b)-x),19);
+  foreach(var s in ActivityBlock.Project(data,3600.0/376,true)){
+   int x=Math.Min(375,pixel(s.a));Rect(s.Mixed?C("8895af"):Tint(s.main),20+x,93,Math.Max(1,pixel(s.b)-x),19);
   }
   T(begin.ToString("HH:mm"),18,125,65,12,muted);
   T(now.AddMinutes(-30).ToString("HH:mm"),171,125,74,12,muted,false,1);
