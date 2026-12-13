@@ -1,0 +1,12 @@
+*.exe
+*.ico
+*.tsv
+*.tmp
+*.log
+*.ini
+*.lnk
+*.pdb
+small.png
+.vs/
+bin/
+obj/
