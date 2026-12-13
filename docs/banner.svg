@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="300" viewBox="0 0 1120 300" role="img" aria-labelledby="title desc">
+  <title id="title">时迹 · Windows Logger</title>
+  <desc id="desc">Windows 前台应用时间线。右侧展示三十分钟内四个应用交替使用的示例。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".35">
+      <stop stop-color="#14152e"/><stop offset="1" stop-color="#23214a"/>
+    </linearGradient>
+    <linearGradient id="logo" x2=".25" y2="1">
+      <stop stop-color="#786aff"/><stop offset="1" stop-color="#4834d1"/>
+    </linearGradient>
+  </defs>
+  <rect width="1120" height="300" rx="22" fill="url(#bg)"/>
+  <g transform="translate(54 52)">
+    <rect width="52" height="52" rx="14" fill="url(#logo)"/>
+    <path d="M11 13h16M18 26h16M25 39h16" stroke="white" stroke-width="6.5" stroke-linecap="round"/>
+    <circle cx="40" cy="13" r="4.2" fill="#69ffd5"/>
+  </g>
+  <g font-family="Segoe UI,Arial,Microsoft YaHei,sans-serif">
+    <text x="121" y="89" font-size="30" font-weight="bold" fill="white">时迹</text>
+    <text x="51" y="174" font-size="52" font-weight="bold" letter-spacing="-1.6" fill="#fafaff">Windows Logger</text>
+    <text x="54" y="227" font-size="23" fill="#cfceef">在桌面上回看每一次应用切换</text>
+    <g font-size="16" fill="#bdbbdc" text-anchor="middle">
+      <text x="600" y="58">15:00</text><text x="750" y="58">15:10</text>
+      <text x="900" y="58">15:20</text><text x="1050" y="58">15:30</text>
+    </g>
+    <path d="M600 72v181M750 72v181M900 72v181M1050 72v181" stroke="#524e77" stroke-dasharray="3 5"/>
+    <g font-size="17" font-weight="600" text-anchor="end" fill="#e4e5ff">
+      <text x="577" y="106">Edge</text><text x="577" y="151">VS Code</text>
+      <text x="577" y="196">微信</text><text x="577" y="241">资源管理器</text>
+    </g>
+    <path d="M600 100h450M600 145h450M600 190h450M600 235h450" stroke="#38365d" stroke-width="22" stroke-linecap="round"/>
+    <g fill="#69a7ff"><rect x="600" y="89" width="45" height="22" rx="8"/><rect x="780" y="89" width="30" height="22" rx="8"/></g>
+    <g fill="#a68aff"><rect x="645" y="134" width="135" height="22" rx="8"/><rect x="825" y="134" width="105" height="22" rx="8"/><rect x="1005" y="134" width="45" height="22" rx="8"/></g>
+    <rect x="810" y="179" width="15" height="22" rx="6" fill="#55e4ba"/>
+    <rect x="990" y="224" width="15" height="22" rx="6" fill="#ffc566"/>
+  </g>
+</svg>
